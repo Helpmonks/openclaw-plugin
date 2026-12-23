@@ -1,8 +1,8 @@
 # Helpmonks OpenClaw plugin
 
-Start an OpenClaw agent turn when a Helpmonks event matches your subscription. The Gateway connects to Helpmonks over server-sent events (SSE).
+Start an OpenClaw agent turn when a [Helpmonks event](https://docs.helpmonks.com/guide/extensions/mailbox-events#event-types) matches your subscription. The Gateway connects to Helpmonks over [server-sent events (SSE)](https://docs.helpmonks.com/guide/extensions/mailbox-events#stream-with-sse).
 
-The agent receives event IDs, routing IDs, the event type and a timestamp. It uses the Helpmonks MCP server to look up the conversation. If lookup fails, the agent is instructed to report the failure and stop. The plugin does not send email.
+The agent receives event IDs, routing IDs, the event type and a timestamp. It uses the [Helpmonks MCP server](https://docs.helpmonks.com/mcp/setup) to look up the conversation. If lookup fails, the agent is instructed to report the failure and stop. The plugin does not send email.
 
 ## Upgrade from helpmonks-events
 
@@ -16,13 +16,13 @@ On first start, the plugin moves the old state folder to `<stateDir>/plugins/ope
 
 Use OpenClaw 2026.12.13 or later. Choose one installation method. Review the [source](https://github.com/Helpmonks/openclaw-plugin) and permissions before accepting them.
 
-**ClawHub**
+**[ClawHub](https://clawhub.ai/helpmonks/plugins/openclaw-plugin)**
 
 ```sh
 openclaw plugins install @helpmonks/openclaw-plugin --accept-capabilities
 ```
 
-**npm**
+**[npm](https://www.npmjs.com/package/@helpmonks/openclaw-plugin)**
 
 ```sh
 openclaw plugins install npm:@helpmonks/openclaw-plugin --force --accept-capabilities
@@ -45,8 +45,10 @@ Use the archive name printed by `npm pack` if the version changes. The package n
 
 ## Configure the Gateway
 
-1. Create a personal access token in **Profile settings → Access Tokens**. Set `HELPMONKS_EVENT_TOKEN` in the Gateway process environment.
-2. Set `HELPMONKS_MCP_TOKEN` to a separate Helpmonks MCP credential for the same account and region. Limit access to the mailboxes the agent needs.
+Follow the [Helpmonks setup guide for OpenClaw](https://docs.helpmonks.com/guide/extensions/mailbox-events#openclaw) to connect your mailbox and test the first event.
+
+1. [Create a personal access token](https://docs.helpmonks.com/integrations/access-tokens) in **Profile settings → Access Tokens**. Set `HELPMONKS_EVENT_TOKEN` in the Gateway process environment.
+2. Set `HELPMONKS_MCP_TOKEN` to a separate [Helpmonks MCP credential](https://docs.helpmonks.com/mcp/authentication#personal-access-token) for the same account and region. Limit access to the mailboxes the agent needs.
 3. Keep both values out of the repository, agent instructions and chat. Use only a trusted API origin. The plugin sends the event token to that origin.
 
 The example below uses the US region. Merge these settings into your OpenClaw configuration and replace `triage` with an existing agent ID. For EU accounts, use `https://api.helpmonks.eu` and `https://mcp.helpmonks.eu/mcp`.
@@ -89,7 +91,7 @@ Send a test email to an accessible mailbox and look for the arrival event in the
 
 ## Choose events and mailboxes
 
-The plugin subscribes to all seven events by default across all mailboxes your token can access. Set `mailboxes` to an array of mailbox IDs to narrow the subscription. Set `tokenEnv` to use a different environment variable for the event token.
+By default, the plugin subscribes to all seven events across all mailboxes your token can access. Set `mailboxes` to an array of mailbox IDs to narrow the subscription. Set `tokenEnv` to use a different environment variable for the event token.
 
 | Event | When it happens |
 | --- | --- |
@@ -103,7 +105,7 @@ The plugin subscribes to all seven events by default across all mailboxes your t
 
 ### Turn off individual events
 
-In `plugins.entries.openclaw-plugin.config`, add `types` alongside `agentId`. Copy this list and remove the events you want to turn off. For example, remove `"conversation.status.changed"` to skip status changes. Keep at least one event and restart the Gateway with `openclaw gateway restart`.
+In `plugins.entries.openclaw-plugin.config`, add `types` alongside `agentId`. Copy this list and [remove the events you want to turn off](https://docs.helpmonks.com/guide/extensions/mailbox-events#turn-off-individual-events). For example, remove `"conversation.status.changed"` to skip status changes. Keep at least one event and restart the Gateway with `openclaw gateway restart`.
 
 ```json
 {
@@ -160,12 +162,12 @@ If a newer email is waiting for a retry, the Gateway logs the warning before ret
 
 A new subscription starts with future events. The plugin saves the initial and periodic checkpoints and advances past an event after the Gateway accepts its turn. Reconnects use the saved cursor. If an interrupted handoff is replayed, the plugin retries with the same idempotency key. Keep the Gateway state directory across restarts.
 
-On HTTP 410, the plugin stops the subscription. Check the token owner, filters, and mailbox access. Reconcile missed events with the event history and relevant mailbox activity. Events expire after seven days. Stop the Gateway. Back up and move only the state file named in the error out of `<stateDir>/plugins/openclaw-plugin/`. Restart the Gateway to start a fresh subscription.
+[On HTTP 410](https://docs.helpmonks.com/guide/extensions/mailbox-events#recover-an-expired-subscription), the plugin stops the subscription. Check the token owner, filters, and mailbox access. Reconcile missed events with [the event history](https://docs.helpmonks.com/guide/extensions/mailbox-events#poll-for-events) and relevant mailbox activity. Events expire after seven days. Stop the Gateway. Back up and move only the state file named in the error out of `<stateDir>/plugins/openclaw-plugin/`. Restart the Gateway to start a fresh subscription.
 
 ## Troubleshooting
 
 - **No events**. Check the Gateway logs, agent ID, token environment variable, API region and mailbox access. Check that the Gateway can reach the event stream over HTTPS. Send a new test message after the subscription connects.
-- **The agent cannot read the conversation**. Check the MCP server URL, credential and permission to call `get_conversation`. A saved event position means the Gateway accepted the turn. It does not confirm that lookup succeeded.
+- **The agent cannot read the conversation**. [Check the MCP server URL](https://docs.helpmonks.com/mcp/tips#troubleshoot-a-connection), credential and permission to call [`get_conversation`](https://docs.helpmonks.com/mcp/tools#conversations). A saved event position means the Gateway accepted the turn. It does not confirm that lookup succeeded.
 - **Pause processing**. Run `openclaw plugins disable openclaw-plugin` and restart the Gateway. Keep the state directory for recovery. Revoke unused credentials if you retire the integration.
 
 ## Development and support
@@ -174,4 +176,4 @@ Run `pnpm test` from a source checkout. The tests use a local event server and s
 
 [Report issues](https://github.com/Helpmonks/openclaw-plugin/issues) with the OpenClaw and plugin versions. Remove tokens, customer data, event IDs and state files from reports.
 
-[Helpmonks](https://helpmonks.com/) · [Privacy policy](https://helpmonks.com/privacy-policy/) · [Terms of service](https://helpmonks.com/terms-of-service/) · [AGPL-3.0-only](https://github.com/Helpmonks/openclaw-plugin/blob/develop/LICENSE)
+[Helpmonks](https://helpmonks.com/) · [Documentation](https://docs.helpmonks.com/) · [Privacy policy](https://helpmonks.com/privacy-policy/) · [Terms of service](https://helpmonks.com/terms-of-service/) · [AGPL-3.0-only](https://github.com/Helpmonks/openclaw-plugin/blob/develop/LICENSE)
