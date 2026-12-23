@@ -14,9 +14,7 @@ On first start, the plugin moves the old state folder to `<stateDir>/plugins/ope
 
 ## Install from a registry
 
-Use OpenClaw 2026.12.13 or later. Your Helpmonks server must support the mailbox events API. If `/api/v1/events/stream` returns HTTP 404, check the API region and confirm that the server supports mailbox events. Until the endpoint is available, the agent cannot receive events.
-
-Choose one installation method. Review the [source](https://github.com/Helpmonks/openclaw-plugin) and permissions before accepting them.
+Use OpenClaw 2026.12.13 or later. Choose one installation method. Review the [source](https://github.com/Helpmonks/openclaw-plugin) and permissions before accepting them.
 
 **ClawHub**
 
@@ -51,7 +49,7 @@ Use the archive name printed by `npm pack` if the version changes. The package n
 2. Set `HELPMONKS_MCP_TOKEN` to a separate Helpmonks MCP credential for the same account and region. Limit access to the mailboxes the agent needs.
 3. Keep both values out of the repository, agent instructions and chat. Use only a trusted API origin. The plugin sends the event token to that origin.
 
-Merge these settings into your OpenClaw configuration. Replace `triage` with an existing agent ID. For EU accounts, use `https://api.helpmonks.eu` and `https://mcp.helpmonks.eu/mcp`.
+The example below uses the US region. Merge these settings into your OpenClaw configuration and replace `triage` with an existing agent ID. For EU accounts, use `https://api.helpmonks.eu` and `https://mcp.helpmonks.eu/mcp`.
 
 ```json
 {
