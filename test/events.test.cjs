@@ -2,7 +2,7 @@ const { it } = require('node:test');
 const { createHash } = require('node:crypto');
 const assert = require('node:assert/strict');
 const { once } = require('node:events');
-const { mkdir, mkdtemp, readdir, readFile, rm, writeFile } = require('node:fs/promises');
+const { mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } = require('node:fs/promises');
 const { createServer } = require('node:http');
 const { tmpdir } = require('node:os');
 const { join } = require('node:path');
@@ -32,7 +32,7 @@ async function until(condition) {
 
 async function fixture(t, respond, config = {}, accept = () => ({ runId: 'run' })) {
 	const { default: plugin } = await pluginModule;
-	const stateDir = await mkdtemp(join(tmpdir(), 'helpmonks-events-'));
+	const stateDir = await mkdtemp(join(tmpdir(), 'openclaw-plugin-'));
 	const requests = [];
 	const calls = [];
 	const errors = [];
@@ -79,8 +79,45 @@ async function fixture(t, respond, config = {}, accept = () => ({ runId: 'run' }
 		await mkdir(directory, { recursive: true });
 		await writeFile(join(directory, scope + '.json'), JSON.stringify({ inbound: null, pending: null, recovered: null, ...saved }));
 	}
-	return { start, service, pluginConfig, requests, calls, errors, state, seed };
+	return { start, service, directory, pluginConfig, requests, calls, errors, state, seed };
 }
+
+it('uses the package name as the plugin and service ID', async t => {
+	const { default: plugin } = await pluginModule;
+	const { service } = await fixture(t, () => {});
+	assert.equal(require('../package.json').name, '@helpmonks/openclaw-plugin');
+	assert.equal(plugin.id, 'openclaw-plugin');
+	assert.equal(require('../openclaw.plugin.json').id, plugin.id);
+	assert.equal(service.id, plugin.id);
+});
+
+it('moves legacy checkpoints and preserves the pending session across a failed retry and restart', async t => {
+	const pending = event('legacy');
+	const next = event('next');
+	const { directory, seed, calls, start, errors, service, requests, state } = await fixture(t, res => {
+		res.write(frame(pending) + frame(next));
+	}, {}, n => n === 1 ? {} : { runId: 'accepted' });
+	await seed(types, { cursor: checkpointCursor('legacy'), pending });
+	await rename(directory, join(directory, '..', 'helpmonks-events'));
+	await start();
+	await until(() => errors.length);
+	await service.stop();
+	await start();
+	await until(async () => (await state()).cursor === next.id);
+	assert.deepEqual(requests.map(r => r.headers['last-event-id']), [checkpointCursor('legacy'), checkpointCursor('legacy')]);
+	const original = 'helpmonks-events-' + signature(pending.id).toString('hex');
+	assert.deepEqual(calls.map(c => c.idempotencyKey), [original, original, 'openclaw-plugin-' + signature(next.id).toString('hex')]);
+});
+
+it('refuses to overwrite a different checkpoint during migration', async t => {
+	const { directory, start, seed, state, requests } = await fixture(t, () => {});
+	await seed(types, { cursor: checkpointCursor('old') });
+	await rename(directory, join(directory, '..', 'helpmonks-events'));
+	await seed(types, { cursor: checkpointCursor('new') });
+	await assert.rejects(start(), /Check both directories/);
+	assert.equal((await state()).cursor, checkpointCursor('new'));
+	assert.equal(requests.length, 0);
+});
 
 it('subscribes to all seven events by default and passes only routing metadata', async t => {
 	const schema = require('../openclaw.plugin.json').configSchema.properties.types;
@@ -104,7 +141,7 @@ it('subscribes to all seven events by default and passes only routing metadata',
 	assert.equal(calls.length, 7);
 	assert.equal(new Set(calls.map(call => call.idempotencyKey)).size, 7);
 	for (const [index, call] of calls.entries()) {
-		assert.match(call.sessionKey, /^agent:triage:subagent:helpmonks-events-[a-f0-9]{64}$/);
+		assert.match(call.sessionKey, /^agent:triage:subagent:openclaw-plugin-[a-f0-9]{64}$/);
 		assert.equal(call.deliver, false);
 		assert.ok(call.message.includes('get_conversation tool with ' + JSON.stringify({ id: conversation })));
 		assert.ok(call.message.includes(JSON.stringify(items[index].type)));
@@ -119,7 +156,7 @@ it('honors an explicit selection and never dispatches a disabled type', async t 
 	});
 	for (const invalid of [[], ['unknown'], ['note.mentioned', 'note.mentioned']]) {
 		pluginConfig.types = invalid;
-		await assert.rejects(start(), /Invalid Helpmonks Events types/);
+		await assert.rejects(start(), /Invalid Helpmonks OpenClaw plugin types/);
 	}
 	assert.equal(requests.length, 0);
 	pluginConfig.types = ['note.mentioned', 'conversation.assigned'];

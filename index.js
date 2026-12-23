@@ -4,7 +4,8 @@ import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 
-const id = 'helpmonks-events';
+const id = 'openclaw-plugin';
+const legacyId = 'helpmonks-events';
 const allowedTypes = ['email.received', 'email.reply.received', 'conversation.assigned', 'note.mentioned', 'reminder.due', 'conversation.status.changed', 'email.action.required'];
 const maxFrame = 64 * 1024;
 const isCursor = (value) => typeof value === 'string' && /^[A-Za-z0-9_.-]{1,256}$/.test(value);
@@ -19,21 +20,21 @@ class InvalidEvent extends StreamError {
 function readConfig(input, gateway) {
 	const config = input ?? {};
 	const { agentId, tokenEnv = 'HELPMONKS_EVENT_TOKEN', baseUrl = 'https://api.helpmonks.com', mailboxes = [], types = allowedTypes } = config;
-	if (typeof config !== 'object' || Array.isArray(config) || Object.keys(config).some(key => !['agentId', 'tokenEnv', 'baseUrl', 'mailboxes', 'types'].includes(key))) throw new Error('Invalid Helpmonks Events configuration');
+	if (typeof config !== 'object' || Array.isArray(config) || Object.keys(config).some(key => !['agentId', 'tokenEnv', 'baseUrl', 'mailboxes', 'types'].includes(key))) throw new Error('Invalid Helpmonks OpenClaw plugin configuration');
 	const agents = gateway?.agents?.entries;
 	const agentList = gateway?.agents?.list;
 	const configured = agents && Object.keys(agents).length ? Object.hasOwn(agents, agentId) : agentList?.length ? agentList.some(agent => agent.id === agentId) : agentId === 'main';
-	if (typeof agentId !== 'string' || !/^[a-z0-9][a-z0-9_-]{0,63}$/.test(agentId) || !configured) throw new Error('Helpmonks Events requires a configured agentId');
+	if (typeof agentId !== 'string' || !/^[a-z0-9][a-z0-9_-]{0,63}$/.test(agentId) || !configured) throw new Error('Helpmonks OpenClaw plugin requires a configured agentId');
 
 	let url;
 	try {
 		if (typeof baseUrl === 'string') url = new URL(baseUrl);
 	} catch {}
 	const localHttp = url?.protocol === 'http:' && ['127.0.0.1', '[::1]', 'localhost'].includes(url.hostname);
-	if ((!localHttp && url?.protocol !== 'https:') || url.href !== url.origin + '/') throw new Error('Helpmonks Events baseUrl must be an HTTPS origin or an HTTP loopback origin');
-	if (!Array.isArray(mailboxes) || mailboxes.length > 100 || !Array.from(mailboxes).every(isId) || new Set(mailboxes).size !== mailboxes.length) throw new Error('Invalid Helpmonks Events mailboxes');
-	if (!Array.isArray(types) || !types.length || !Array.from(types).every(type => allowedTypes.includes(type)) || new Set(types).size !== types.length) throw new Error('Invalid Helpmonks Events types');
-	if (typeof tokenEnv !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(tokenEnv)) throw new Error('Invalid Helpmonks Events tokenEnv');
+	if ((!localHttp && url?.protocol !== 'https:') || url.href !== url.origin + '/') throw new Error('Helpmonks OpenClaw plugin baseUrl must be an HTTPS origin or an HTTP loopback origin');
+	if (!Array.isArray(mailboxes) || mailboxes.length > 100 || !Array.from(mailboxes).every(isId) || new Set(mailboxes).size !== mailboxes.length) throw new Error('Invalid Helpmonks OpenClaw plugin mailboxes');
+	if (!Array.isArray(types) || !types.length || !Array.from(types).every(type => allowedTypes.includes(type)) || new Set(types).size !== types.length) throw new Error('Invalid Helpmonks OpenClaw plugin types');
+	if (typeof tokenEnv !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(tokenEnv)) throw new Error('Invalid Helpmonks OpenClaw plugin tokenEnv');
 	const token = process.env[tokenEnv];
 	if (!token || !/^[A-Za-z0-9._~+\/-]+=*$/.test(token)) throw new Error('Set a Helpmonks personal access token in the configured Gateway environment variable');
 
@@ -102,10 +103,10 @@ async function readState(file, options) {
 		if (!isCursor(cursor) || ![inbound, recovered].every(key => key === null || (typeof key === 'string' && /^[a-f0-9]{24}:[a-f0-9]{24}$/.test(key)))) throw new Error();
 		// Older checkpoints with recovered: null can mean either a completed upgrade or skipped mail.
 		const ambiguous = state.upgraded === 'unverified' || (state.upgraded === undefined && state.recovered === null && cursor.startsWith('c.'));
-		return { cursor, inbound, recovered, upgraded: ambiguous ? 'unverified' : state.upgraded === true, pending: state.pending === null ? null : readEvent(state.pending, options) };
+		return { cursor, inbound, recovered, upgraded: ambiguous ? 'unverified' : state.upgraded === true, pendingPlugin: state.pendingPlugin === id ? id : legacyId, pending: state.pending === null ? null : readEvent(state.pending, options) };
 	} catch (error) {
 		if (error.code === 'ENOENT') return { cursor: null, inbound: null, pending: null };
-		throw new Error('Could not read Helpmonks Events state. Check or recover the subscription state file before restarting.');
+		throw new Error('Could not read Helpmonks OpenClaw plugin state. Check or recover the subscription state file before restarting.');
 	}
 }
 
@@ -116,18 +117,18 @@ async function writeState(file, state) {
 		await rename(temp, file);
 	} catch {
 		await unlink(temp).catch(() => {});
-		throw new StreamError('Could not save Helpmonks Events state. Check Gateway state directory permissions and free space.');
+		throw new StreamError('Could not save Helpmonks OpenClaw plugin state. Check Gateway state directory permissions and free space.');
 	}
 }
 
-async function handoff(api, agentId, event, signal) {
+async function handoff(api, agentId, event, signal, pendingPlugin) {
 	signal.throwIfAborted();
 	let listener;
 	try {
 		const aborted = new Promise((resolve, reject) => {
 			listener = addAbortListener(signal, () => reject(signal.reason));
 		});
-		const key = `${id}-${createHash('sha256').update(event.id).digest('hex')}`;
+		const key = `${pendingPlugin}-${createHash('sha256').update(event.id).digest('hex')}`;
 		const result = await Promise.race([aborted, api.runtime.subagent.run({
 			sessionKey: `agent:${agentId}:subagent:${key}`,
 			idempotencyKey: key,
@@ -221,12 +222,12 @@ async function listen(api, context, options, file, initialState, signal, upgrade
 				if (state.pending?.id === event.id && JSON.stringify(state.pending) !== JSON.stringify(event)) throw new InvalidEvent();
 				if (!overlap && !recovered && accepted !== event.id) {
 					if (state.pending?.id !== event.id) {
-						const next = { ...state, pending: event };
+						const next = { ...state, pending: event, pendingPlugin: id };
 						await writeState(file, next);
 						state = next;
 					}
 					// Handoff happens only after the server has replayed or delivered the event.
-					await handoff(api, options.agentId, event, requestSignal);
+					await handoff(api, options.agentId, event, requestSignal, state.pendingPlugin);
 					accepted = event.id;
 				}
 				if (upgrade?.state.cursor) {
@@ -257,7 +258,7 @@ async function listen(api, context, options, file, initialState, signal, upgrade
 
 export default {
 	id,
-	name: 'Helpmonks Events',
+	name: 'Helpmonks OpenClaw plugin',
 	register(api) {
 		let controller;
 		let worker;
@@ -266,8 +267,14 @@ export default {
 			async start(context) {
 				const options = readConfig(api.pluginConfig, context.config);
 				const directory = join(context.stateDir, 'plugins', id);
+				const legacy = context.config?.plugins?.entries?.[legacyId];
+				if (legacy && legacy.enabled !== false) throw new Error('Disable helpmonks-events before starting openclaw-plugin.');
+				// Move every subscription together, including the email-only upgrade checkpoint.
+				await rename(join(context.stateDir, 'plugins', legacyId), directory).catch(error => {
+					if (error.code !== 'ENOENT') throw new Error('Could not move helpmonks-events state to openclaw-plugin. Check both directories before restarting.');
+				});
 				await mkdir(directory, { recursive: true, mode: 0o700 }).catch(() => {
-					throw new Error('Could not create Helpmonks Events state directory');
+					throw new Error('Could not create Helpmonks OpenClaw plugin state directory');
 				});
 				const file = join(directory, options.scope + '.json');
 				const state = await readState(file, options);

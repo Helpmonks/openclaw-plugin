@@ -1,6 +1,6 @@
 {
-  "id": "helpmonks-events",
-  "name": "Helpmonks Events",
+  "id": "openclaw-plugin",
+  "name": "Helpmonks OpenClaw plugin",
   "description": "Start an OpenClaw agent turn for incoming Helpmonks emails, replies, assignments, mentions, reminders, status changes and triage events.",
   "activation": { "onStartup": true },
   "configSchema": {

@@ -1,5 +1,5 @@
 {
-  "name": "@helpmonks/openclaw-events",
+  "name": "@helpmonks/openclaw-plugin",
   "version": "0.1.0",
   "description": "Start an OpenClaw agent turn for incoming Helpmonks emails, replies, assignments, mentions, reminders, status changes and triage events.",
   "license": "AGPL-3.0-only",
