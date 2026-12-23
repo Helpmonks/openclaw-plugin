@@ -12,9 +12,27 @@ Follow the installation steps below. Copy your old plugin settings to `plugins.e
 
 On first start, the plugin moves the old state folder to `<stateDir>/plugins/openclaw-plugin/`. Pending deliveries keep their original retry keys. If both folders contain state, startup stops to protect your checkpoints. Back up both folders and reconcile their saved positions before retrying. Do not delete queued events.
 
-## Install from GitHub
+## Install from a registry
 
-Use OpenClaw 2026.12.13 or later. This version is available from [GitHub](https://github.com/Helpmonks/openclaw-plugin). The npm and ClawHub packages are pending release.
+Use OpenClaw 2026.12.13 or later. Your Helpmonks server must support the mailbox events API. If `/api/v1/events/stream` returns HTTP 404, check the API region and confirm that the server supports mailbox events. Until the endpoint is available, the agent cannot receive events.
+
+Choose one installation method. Review the [source](https://github.com/Helpmonks/openclaw-plugin) and permissions before accepting them.
+
+**ClawHub**
+
+```sh
+openclaw plugins install @helpmonks/openclaw-plugin --accept-capabilities
+```
+
+**npm**
+
+```sh
+openclaw plugins install npm:@helpmonks/openclaw-plugin --force --accept-capabilities
+```
+
+The npm command confirms that you trust the package and can replace an existing installation. Continue with [Gateway configuration](#configure-the-gateway).
+
+## Install from GitHub
 
 Clone the repository. Review the source and requested permissions before installing. The `--force` option confirms that you trust this local source and can replace an existing installation.
 
