@@ -1,0 +1,49 @@
+{
+  "name": "@helpmonks/openclaw-events",
+  "version": "0.1.0",
+  "description": "Start an OpenClaw agent turn for incoming Helpmonks emails, replies, assignments, mentions, reminders, status changes and triage events.",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "files": [
+    "index.js",
+    "openclaw.plugin.json",
+    "README.md",
+    "LICENSE",
+    "assets/icon.png"
+  ],
+  "openclaw": {
+    "extensions": [
+      "./index.js"
+    ],
+    "compat": {
+      "pluginApi": ">=2026.12.13",
+      "minGatewayVersion": "2026.12.13"
+    },
+    "build": {
+      "openclawVersion": "2026.12.18"
+    }
+  },
+  "author": "Helpmonks LLC",
+  "homepage": "https://github.com/Helpmonks/openclaw-plugin#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Helpmonks/openclaw-plugin.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Helpmonks/openclaw-plugin/issues"
+  },
+  "keywords": [
+    "openclaw",
+    "openclaw-plugin",
+    "helpmonks",
+    "shared-inbox",
+    "email",
+    "sse"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "test": "node --test test/events.test.cjs"
+  }
+}

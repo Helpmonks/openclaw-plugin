@@ -1,0 +1,30 @@
+{
+  "id": "helpmonks-events",
+  "name": "Helpmonks Events",
+  "description": "Start an OpenClaw agent turn for incoming Helpmonks emails, replies, assignments, mentions, reminders, status changes and triage events.",
+  "activation": { "onStartup": true },
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["agentId"],
+    "properties": {
+      "baseUrl": { "type": "string", "format": "uri", "default": "https://api.helpmonks.com" },
+      "agentId": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$" },
+      "tokenEnv": { "type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$", "default": "HELPMONKS_EVENT_TOKEN" },
+      "mailboxes": {
+        "type": "array",
+        "maxItems": 100,
+        "uniqueItems": true,
+        "items": { "type": "string", "pattern": "^[a-f0-9]{24}$" }
+      },
+      "types": {
+        "type": "array",
+        "minItems": 1,
+        "uniqueItems": true,
+        "description": "All seven events are enabled by default. Remove events from this list to disable them. Keep at least one.",
+        "default": ["email.received", "email.reply.received", "conversation.assigned", "note.mentioned", "reminder.due", "conversation.status.changed", "email.action.required"],
+        "items": { "enum": ["email.received", "email.reply.received", "conversation.assigned", "note.mentioned", "reminder.due", "conversation.status.changed", "email.action.required"] }
+      }
+    }
+  }
+}
